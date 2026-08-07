@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AquaScan &mdash; Water Quality Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<div class="scanlines" aria-hidden="true"></div>
+
+<main class="console">
+
+  <header class="console__header">
+    <div class="brand">
+      <span class="brand__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 2C12 2 5 11.5 5 16a7 7 0 0 0 14 0c0-4.5-7-14-7-14Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <span class="brand__text">AquaScan</span>
+    </div>
+    <p class="brand__sub">Water sample quality console &mdash; ML-assisted classification</p>
+  </header>
+
+  <section class="panel-grid">
+
+    <!-- LEFT: input instruments -->
+    <form class="panel panel--controls" id="sampleForm" autocomplete="off">
+      <h2 class="panel__title"><span class="panel__index">01</span> Sample readings</h2>
+
+      <div class="field" data-field="ph">
+        <div class="field__row">
+          <label for="ph">pH level</label>
+          <output class="field__value" id="phValue" for="ph">7.0</output>
+        </div>
+        <input type="range" id="phRange" min="6.5" max="8.5" step="0.1" value="7.0" class="field__slider">
+        <div class="field__scale"><span>6.5</span><span>7 &middot; neutral</span><span>8.5</span></div>
+        <input type="number" id="ph" min="0" max="14" step="0.1" value="7.0" class="field__number" aria-label="pH numeric value">
+      </div>
+
+      <div class="field" data-field="tds">
+        <div class="field__row">
+          <label for="tds">Total dissolved solids</label>
+          <output class="field__value" id="tdsValue" for="tds">300<span class="unit">ppm</span></output>
+        </div>
+        <input type="range" id="tdsRange" min="0" max="2000" step="1" value="300" class="field__slider">
+        <div class="field__scale"><span>0</span><span>1000</span><span>2000</span></div>
+        <input type="number" id="tds" min="0" max="2000" step="1" value="300" class="field__number" aria-label="TDS numeric value in ppm">
+      </div>
+
+      <div class="field" data-field="temp">
+        <div class="field__row">
+          <label for="temp">Temperature</label>
+          <output class="field__value" id="tempValue" for="temp">24.0<span class="unit">&deg;C</span></output>
+        </div>
+        <input type="range" id="tempRange" min="0" max="45" step="0.1" value="24.0" class="field__slider">
+        <div class="field__scale"><span>0</span><span>22.5</span><span>45</span></div>
+        <input type="number" id="temp" min="0" max="45" step="0.1" value="24.0" class="field__number" aria-label="Temperature numeric value in Celsius">
+      </div>
+
+      <button type="submit" class="analyze-btn" id="analyzeBtn">
+        <span class="analyze-btn__label">Analyze sample</span>
+        <span class="analyze-btn__spinner" aria-hidden="true"></span>
+      </button>
+
+      <p class="field__error" id="formError" role="alert"></p>
+    </form>
+
+    <!-- RIGHT: readout / gauge -->
+    <div class="panel panel--readout">
+      <h2 class="panel__title"><span class="panel__index">02</span> Readout</h2>
+
+      <div class="readout">
+        <div class="tube-wrap">
+          <svg class="tube" viewBox="0 0 120 260" aria-hidden="true">
+            <defs>
+              <clipPath id="tubeClip">
+                <path d="M40 8 H80 V18 C80 22 84 24 88 28 L94 210 C96 232 78 250 60 250 C42 250 24 232 26 210 L32 28 C36 24 40 22 40 18 Z"/>
+              </clipPath>
+              <linearGradient id="liquidGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop id="liquidStopTop" offset="0%" stop-color="#43E8D8"/>
+                <stop id="liquidStopBottom" offset="100%" stop-color="#1FA79A"/>
+              </linearGradient>
+            </defs>
+
+            <path class="tube__outline" d="M40 8 H80 V18 C80 22 84 24 88 28 L94 210 C96 232 78 250 60 250 C42 250 24 232 26 210 L32 28 C36 24 40 22 40 18 Z"/>
+
+            <g clip-path="url(#tubeClip)">
+              <rect id="liquidRect" x="20" y="250" width="80" height="0" fill="url(#liquidGrad)"/>
+              <path id="liquidWave" d="M20 250 Q 35 244 50 250 T 80 250 T 110 250 V 260 H 20 Z" fill="url(#liquidGrad)" opacity="0.85"/>
+            </g>
+
+            <line x1="86" y1="60" x2="92" y2="60" class="tube__tick"/>
+            <line x1="86" y1="115" x2="92" y2="115" class="tube__tick"/>
+            <line x1="86" y1="170" x2="92" y2="170" class="tube__tick"/>
+          </svg>
+        </div>
+
+        <div class="readout__data">
+          <span class="readout__label">Predicted quality</span>
+          <span class="readout__value" id="resultText">&mdash;</span>
+
+          <div class="confidence" id="confidenceWrap" hidden>
+            <div class="confidence__row">
+              <span>Confidence</span>
+              <span id="confidencePct">&mdash;</span>
+            </div>
+            <div class="confidence__bar"><div class="confidence__fill" id="confidenceFill"></div></div>
+          </div>
+
+          <div class="scale-legend" id="scaleLegend">
+            <span class="scale-legend__seg" data-tier="Poor">Poor</span>
+            <span class="scale-legend__seg" data-tier="Moderate">Moderate</span>
+            <span class="scale-legend__seg" data-tier="Good">Good</span>
+            <span class="scale-legend__seg" data-tier="Excellent">Excellent</span>
+          </div>
+        </div>
+      </div>
+
+      <p class="readout__hint" id="readoutHint">Set the three readings and run analysis to see a live classification.</p>
+    </div>
+
+  </section>
+
+  <footer class="console__footer">
+    <span>Model: Random Forest &middot; trained on synthetic water-quality data</span>
+    <span class="console__footer-dot">&bull;</span>
+    <span>CSP Project</span>
+  </footer>
+
+</main>
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
